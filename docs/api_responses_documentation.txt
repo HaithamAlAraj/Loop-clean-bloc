@@ -1,0 +1,743 @@
+================================================================================
+                        LOOP BACKEND API DOCUMENTATION
+                        JSON Request/Response Structures
+================================================================================
+
+Source reviewed: backend/Loop-main/src/Loop.Web.Api/Controllers and application
+contract DTOs.
+
+BASE URL (Backend config): http://+:8080/api
+DEV BASE URL: http://localhost:5000/api
+FLUTTER CONFIG: http://192.168.1.44:8080/api
+
+COMMON HEADERS:
+- Content-Type: application/json for non-multipart requests
+- Authorization: Bearer <accessToken> for authenticated endpoints
+- X-Mall-Id: <mallId guid> for shops and receipts endpoints
+
+JSON CASING:
+- ASP.NET Core default JSON output is camelCase.
+- Request examples below use the exact camelCase keys expected by Flutter.
+
+================================================================================
+1. AUTHENTICATION ENDPOINTS (/api/auth)
+================================================================================
+
+1.1 Login User
+POST /api/auth/login
+Authentication: Anonymous
+
+REQUEST:
+{
+  "email": "string",
+  "password": "string"
+}
+
+RESPONSE 200:
+{
+  "accessToken": "string",
+  "refreshToken": "string"
+}
+
+RESPONSE 400: Error object/string
+
+
+1.2 Refresh Token
+POST /api/auth/refresh
+Authentication: Anonymous
+
+REQUEST:
+{
+  "refreshToken": "string"
+}
+
+RESPONSE 200:
+{
+  "accessToken": "string",
+  "refreshToken": "string"
+}
+
+RESPONSE 400: Error object/string
+
+
+1.3 Logout
+POST /api/auth/logout
+Authentication: Required
+
+REQUEST: None
+RESPONSE 204: No body
+RESPONSE 400: Error object/string
+
+
+1.4 Forgot Password
+POST /api/auth/forgot-password
+Authentication: Anonymous
+
+REQUEST:
+{
+  "email": "string"
+}
+
+RESPONSE 202:
+"string"
+
+RESPONSE 400: Error object/string
+
+
+1.5 Reset Password
+POST /api/auth/reset-password
+Authentication: Anonymous
+
+REQUEST:
+{
+  "email": "string",
+  "resetToken": "string",
+  "newPassword": "string"
+}
+
+RESPONSE 204: No body
+RESPONSE 400: Error object/string
+
+================================================================================
+2. USERS ENDPOINTS (/api/users)
+================================================================================
+
+2.1 Register User
+POST /api/users/register
+Authentication: Anonymous
+
+REQUEST:
+{
+  "email": "string",
+  "firstName": "string",
+  "lastName": "string",
+  "phone": "string",
+  "gender": "string",
+  "password": "string"
+}
+
+RESPONSE 201:
+"guid"
+
+RESPONSE 400: Error object/string
+
+
+2.2 Upload Profile Image
+POST /api/users/profile-image
+Authentication: UserOnly
+Content-Type: multipart/form-data
+
+FORM FIELD:
+- ImageFile: image file, required. Allowed content types: image/jpeg,
+  image/png, image/gif, image/webp. Max size: 5MB.
+
+RESPONSE 200:
+true
+
+RESPONSE 400/401/404: Error object/string
+
+
+2.3 Get User By ID
+GET /api/users/{id}
+Authentication: UserOnly
+
+RESPONSE 200:
+{
+  "id": "guid",
+  "email": "string",
+  "firstName": "string",
+  "lastName": "string",
+  "phone": "string",
+  "gender": "string",
+  "profileImageUrl": "string|null"
+}
+
+RESPONSE 404: Error object/string
+
+
+2.4 Get Current User Details
+GET /api/users/me
+Authentication: UserOnly
+
+RESPONSE 200: Same as Get User By ID
+RESPONSE 404: Error object/string
+
+
+2.5 Get User Points Balance
+GET /api/users/points/balance?mallId={mallId}
+Authentication: UserOnly
+
+RESPONSE 200:
+{
+  "totalPoints": 0,
+  "evaluatedValue": 0.0,
+  "pointsToCurrencyRatio": 0.0,
+  "minRedemptionThreshold": 0
+}
+
+RESPONSE 404: Error object/string
+
+
+2.6 Add Points To Current User
+POST /api/users/points
+Authentication: UserOnly
+
+REQUEST:
+{
+  "amount": 0
+}
+
+RESPONSE 200:
+true
+
+RESPONSE 400/404: Error object/string
+
+
+2.7 Update Current User
+PUT /api/users/me
+Authentication: UserOnly
+
+REQUEST: At least one field is required.
+{
+  "firstName": "string|null",
+  "lastName": "string|null",
+  "phone": "string|null",
+  "gender": 1,
+  "profileImageUrl": "string|null"
+}
+
+Gender enum values:
+- 1: Male
+- 2: Female
+
+RESPONSE 200: Same as Get User By ID
+RESPONSE 400/404: Error object/string
+
+
+2.8 Generate Points Redemption QR
+POST /api/users/points/redemption-qr
+Authentication: UserOnly
+
+REQUEST:
+{
+  "pointsToRedeem": 0
+}
+
+RESPONSE 200:
+{
+  "qrId": "guid",
+  "expiresAtUtc": "datetime"
+}
+
+RESPONSE 400: Error object/string
+
+================================================================================
+3. SHOPS ENDPOINTS (/api/shops)
+================================================================================
+
+All shop endpoints require header:
+X-Mall-Id: <mallId guid>
+
+3.1 Get Shops
+GET /api/shops?categoryId={categoryId}&searchTerm={searchTerm}&pageNumber=1&pageSize=10
+Authentication: UserOnly
+
+QUERY PARAMETERS:
+- categoryId: guid, optional
+- searchTerm: string, optional
+- pageNumber: int, optional, defaults to 1
+- pageSize: int, optional, defaults to 10
+
+RESPONSE 200:
+{
+  "data": [
+    {
+      "shopId": "guid",
+      "shopName": "string",
+      "categoryName": "string",
+      "shopImageUrl": "string"
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 10,
+  "totalCount": 0,
+  "totalPages": 0
+}
+
+RESPONSE 400/404: Error object/string
+
+
+3.2 Get Shop By ID
+GET /api/shops/{shopId}
+Authentication: UserOnly
+
+RESPONSE 200:
+{
+  "shopName": "string",
+  "categoryName": "string",
+  "logoUrl": "string",
+  "coverUrl": "string",
+  "websiteLink": "string|null",
+  "socialLinks": [
+    {
+      "name": "string",
+      "link": "string"
+    }
+  ]
+}
+
+RESPONSE 404: Error object/string
+
+================================================================================
+4. CATEGORIES ENDPOINTS (/api/categories)
+================================================================================
+
+4.1 Get Categories
+GET /api/categories?mallId={mallId}
+Authentication: UserOnly
+
+RESPONSE 200:
+[
+  {
+    "categoryId": "guid",
+    "categoryName": "string"
+  }
+]
+
+RESPONSE 404: Error object/string
+
+================================================================================
+5. OFFERS ENDPOINTS (/api/offers)
+================================================================================
+
+5.1 Get Offers By Shop Category
+GET /api/offers?mallId={mallId}
+Authentication: UserOnly
+
+RESPONSE 200:
+[
+  {
+    "categoryName": "string",
+    "offers": [
+      {
+        "offerId": "guid",
+        "shopName": "string",
+        "offerDescription": "string",
+        "coverImageUrl": "string"
+      }
+    ]
+  }
+]
+
+RESPONSE 404: Error object/string
+
+
+5.2 Get Offers By Shop
+GET /api/offers/{mallId}/{shopId}
+Authentication: UserOnly
+
+RESPONSE 200:
+[
+  {
+    "offerId": "guid",
+    "offerDescription": "string",
+    "coverImageUrl": "string"
+  }
+]
+
+RESPONSE 404: Error object/string
+
+
+5.3 Get Offer By ID
+GET /api/offers/{offerId}
+Authentication: UserOnly
+
+RESPONSE 200:
+{
+  "offerId": "guid",
+  "offerName": "string",
+  "offerDescription": "string",
+  "offerImageUrl": "string",
+  "rewardType": "string",
+  "rewardValue": 0.0,
+  "shopId": "guid",
+  "shopName": "string",
+  "coverImageUrl": "string"
+}
+
+RESPONSE 404: Error object/string
+
+
+5.4 Generate Offer Redemption QR
+POST /api/offers/{offerId}/redeem/qr
+Authentication: UserOnly
+
+RESPONSE 200:
+{
+  "qrId": "guid",
+  "offerId": "guid",
+  "expiresAtUtc": "datetime"
+}
+
+RESPONSE 400/404: Error object/string
+
+
+5.5 Confirm Offer Redemption
+POST /api/offers/redeem/confirm
+Authentication: ShopAdminOnly
+
+REQUEST:
+{
+  "qrId": "guid"
+}
+
+RESPONSE 200:
+{
+  "success": true
+}
+
+RESPONSE 400/404: Error object/string
+
+================================================================================
+6. STAMPS ENDPOINTS (/api/stamps)
+================================================================================
+
+6.1 Get Stamps
+GET /api/stamps?mallId={mallId}&shopId={shopId}
+Authentication: UserOnly
+
+RESPONSE 200:
+[
+  {
+    "stampName": "string",
+    "stampsCounter": 0,
+    "iconUrl": "string|null",
+    "stampsRequired": 0,
+    "stampDescription": "string",
+    "isComplete": false
+  }
+]
+
+RESPONSE 404: Error object/string
+
+
+6.2 Get Completed Stamps
+GET /api/stamps/completed
+Authentication: UserOnly
+
+RESPONSE 200:
+[
+  {
+    "stampId": "guid",
+    "shopName": "string",
+    "iconUrl": "string|null",
+    "stampDescription": "string"
+  }
+]
+
+RESPONSE 404: Error object/string
+
+
+6.3 Generate Stamp Redemption QR
+POST /api/stamps/{stampId}/redemption-qr
+Authentication: UserOnly
+
+RESPONSE 200:
+{
+  "qrId": "guid",
+  "expiresAtUtc": "datetime"
+}
+
+RESPONSE 400: Error object/string
+
+
+6.4 Confirm Stamp Redemption QR
+POST /api/stamps/redemption-qr/confirm
+Authentication: ShopAdminOnly
+
+REQUEST:
+{
+  "qrId": "guid"
+}
+
+RESPONSE 200:
+true
+
+RESPONSE 400: Error object/string
+
+
+6.5 Get Active Shop Stamps
+GET /api/stamps/active
+Authentication: ShopAdminOnly
+
+RESPONSE 200:
+[
+  {
+    "stampId": "guid",
+    "stampName": "string",
+    "stampDescription": "string",
+    "imageUrl": "string|null",
+    "iconUrl": "string|null",
+    "stampsRequired": 0,
+    "rewardType": "string",
+    "startDate": "datetime",
+    "endDate": "datetime"
+  }
+]
+
+RESPONSE 404: Error object/string
+
+
+6.6 Generate Stamp Collection QR
+POST /api/stamps/{stampId}/collection-qr?stampsCount={stampsCount}
+Authentication: ShopAdminOnly
+
+QUERY PARAMETERS:
+- stampsCount: int. Backend uses 1 when value is <= 0.
+
+RESPONSE 200:
+{
+  "qrId": "guid",
+  "expiresAtUtc": "datetime"
+}
+
+RESPONSE 400: Error object/string
+
+
+6.7 Scan Stamp Collection QR
+POST /api/stamps/collection-qr/scan
+Authentication: UserOnly
+
+REQUEST:
+{
+  "qrId": "guid"
+}
+
+RESPONSE 200:
+{
+  "stampId": "guid",
+  "stampsCounter": 0,
+  "isCompleted": false
+}
+
+RESPONSE 400: Error object/string
+
+================================================================================
+7. USER STAMP CARDS ENDPOINTS (/api/users/stamp-cards)
+================================================================================
+
+7.1 Get User Stamp Cards
+GET /api/users/stamp-cards
+Authentication: UserOnly
+
+RESPONSE 200:
+[
+  {
+    "stampId": "guid",
+    "shopName": "string",
+    "stampName": "string",
+    "stampsCounter": 0,
+    "iconUrl": "string|null",
+    "stampsRequired": 0,
+    "stampDescription": "string|null"
+  }
+]
+
+RESPONSE 404: Error object/string
+
+================================================================================
+8. SHOP ADMINS ENDPOINTS (/api/shop-admins)
+================================================================================
+
+8.1 Shop Admin Login
+POST /api/shop-admins/login
+Authentication: Anonymous
+
+REQUEST:
+{
+  "email": "string",
+  "password": "string"
+}
+
+RESPONSE 200:
+{
+  "accessToken": "string",
+  "refreshToken": "string"
+}
+
+RESPONSE 400: Error object/string
+
+
+8.2 Shop Admin Refresh Token
+POST /api/shop-admins/refresh
+Authentication: Anonymous
+
+REQUEST:
+{
+  "refreshToken": "string"
+}
+
+RESPONSE 200:
+{
+  "accessToken": "string",
+  "refreshToken": "string"
+}
+
+RESPONSE 400: Error object/string
+
+
+8.3 Confirm Points Redemption QR
+POST /api/shop-admins/points/redemption-qr/confirm
+Authentication: ShopAdminOnly
+
+REQUEST:
+{
+  "qrId": "guid"
+}
+
+RESPONSE 200:
+true
+
+RESPONSE 400: Error object/string
+
+================================================================================
+9. RECEIPTS ENDPOINTS (/api/receipts)
+================================================================================
+
+9.1 Process Receipt OCR
+POST /api/receipts/ocr
+Authentication: UserOnly
+Content-Type: multipart/form-data
+Header: X-Mall-Id: <mallId guid>
+
+FORM FIELD:
+- file: image file, required
+
+RESPONSE 200:
+{
+  "storeName": "string|null",
+  "merchantName": "string|null",
+  "items": [
+    {
+      "name": "string|null",
+      "quantity": 0.0,
+      "unitPrice": 0.0,
+      "totalPrice": 0.0
+    }
+  ],
+  "subtotal": 0.0,
+  "currency": "string|null",
+  "isPendingReview": false,
+  "rawText": "string|null",
+  "matchedShopId": "guid|null",
+  "matchedShopName": "string|null",
+  "matchScore": 0.0
+}
+
+RESPONSE 400/404: Error object/string
+
+================================================================================
+10. HEALTH CHECK ENDPOINT
+================================================================================
+
+10.1 Health Check
+GET /health
+Authentication: Anonymous
+
+NOTE: This endpoint is not prefixed with /api.
+
+RESPONSE 200:
+{
+  "status": "Healthy",
+  "database": "Healthy"
+}
+
+RESPONSE 503:
+{
+  "status": "Unhealthy",
+  "database": "Unhealthy"
+}
+
+================================================================================
+API SERVICE WRAPPER FORMAT
+================================================================================
+
+ApiService wraps raw backend responses as:
+
+SUCCESS:
+{
+  "success": true,
+  "data": <raw_backend_response_or_null>
+}
+
+ERROR:
+{
+  "success": false,
+  "error": <raw_backend_error_or_status_message>
+}
+
+ApiService accepts JSON objects, arrays, booleans, and quoted strings. If a
+backend response is plain text rather than JSON, ApiService returns it as a
+string in data/error.
+
+================================================================================
+ENDPOINT SUMMARY
+================================================================================
+
+Auth:
+POST   /api/auth/login
+POST   /api/auth/refresh
+POST   /api/auth/logout
+POST   /api/auth/forgot-password
+POST   /api/auth/reset-password
+
+Users:
+POST   /api/users/register
+POST   /api/users/profile-image
+GET    /api/users/{id}
+GET    /api/users/me
+GET    /api/users/points/balance
+POST   /api/users/points
+PUT    /api/users/me
+POST   /api/users/points/redemption-qr
+
+Shops:
+GET    /api/shops
+GET    /api/shops/{shopId}
+
+Categories:
+GET    /api/categories
+
+Offers:
+GET    /api/offers
+GET    /api/offers/{mallId}/{shopId}
+GET    /api/offers/{offerId}
+POST   /api/offers/{offerId}/redeem/qr
+POST   /api/offers/redeem/confirm
+
+Stamps:
+GET    /api/stamps
+GET    /api/stamps/completed
+POST   /api/stamps/{stampId}/redemption-qr
+POST   /api/stamps/redemption-qr/confirm
+GET    /api/stamps/active
+POST   /api/stamps/{stampId}/collection-qr
+POST   /api/stamps/collection-qr/scan
+
+User Stamp Cards:
+GET    /api/users/stamp-cards
+
+Shop Admins:
+POST   /api/shop-admins/login
+POST   /api/shop-admins/refresh
+POST   /api/shop-admins/points/redemption-qr/confirm
+
+Receipts:
+POST   /api/receipts/ocr
+
+Health:
+GET    /health
+
+================================================================================
+EOF
+================================================================================
